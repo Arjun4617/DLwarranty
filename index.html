@@ -556,28 +556,18 @@
   <div class="footer">Genuine Warranty Program</div>
 </div>
 
-<!-- Firebase + App Script -->
+<!-- App Script -->
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-  import {
-    getFirestore, doc, getDoc, setDoc, serverTimestamp
-  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  // Paste your Apps Script web app URL (ends in /exec) between the quotes
+  const API_URL = "https://script.google.com/macros/s/AKfycbxkXJOJniNIivZHMQG34jAB38HbuEPCPaHmruUL_D2AKyAYBf_fFoBAvO9jm7F7xptn/exec";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyA71JBjeShYoiZVBv3qY_SP0qLDl9ikxf0",
-    authDomain: "agccar.firebaseapp.com",
-    projectId: "agccar",
-    storageBucket: "agccar.firebasestorage.app",
-    messagingSenderId: "27854345593",
-    appId: "1:27854345593:web:6f1a77d495e829b9560ba8",
-    measurementId: "G-FC4B4PLBMT"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const db  = getFirestore(app);
-
-  // Replace with your exact full Collection ID if different
-  const COLLECTION_NAME = "delhi_warranty_registration";
+  // Sent as plain text so the browser allows the request to Apps Script
+  async function api(payload) {
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+    const out = await res.json();
+    if (out.error) throw new Error(out.error);
+    return out;
+  }
 
   let selectedCat = '';
   let isOther     = false;
@@ -659,12 +649,8 @@
     btn.disabled = true;
     btn.innerHTML = '<span class="btn-spinner"></span>Registering…';
     try {
-      const ref = doc(db, COLLECTION_NAME, data.serial);
-      if ((await getDoc(ref)).exists()) {
-        status.textContent = 'This serial number is already registered.';
-        return;
-      }
-      await setDoc(ref, { ...data, createdAt: serverTimestamp() });
+      const out = await api({ action: 'register', ...data });
+      if (!out.ok) { status.textContent = out.message; return; }
       $('conf_serial').textContent = data.serial;
       $('conf_date').textContent = data.date;
       $('conf_cat').textContent = data.category;
@@ -673,7 +659,7 @@
       $('successView').style.display = 'block';
     } catch (e) {
       console.error(e);
-      status.textContent = 'Could not register. Check your connection and try again.';
+      status.textContent = 'Could not register: ' + e.message;
     } finally {
       btn.disabled = false;
       btn.textContent = 'Register Warranty';
@@ -705,8 +691,8 @@
 
     $('chk_loading').classList.add('show');
     try {
-      const snap = await getDoc(doc(db, COLLECTION_NAME, serial));
-      const found = snap.exists(), cls = found ? 'found' : 'notfound';
+      const out = await api({ action: 'check', serial });
+      const found = out.found, cls = found ? 'found' : 'notfound';
       $('chk_header').className = 'result-head ' + cls;
       $('chk_badge').className = 'result-badge ' + cls;
       $('chk_badge').textContent = found ? '✓' : '✕';
@@ -719,7 +705,7 @@
       const grid = $('chk_details');
       grid.textContent = '';
       if (found) {
-        const d = snap.data();
+        const d = out.record;
         [['Category','category'],['Registered On','date'],['Customer','name'],
          ['Location','location'],['Shop / Dealer','shop']].forEach(([label, key]) => {
           const cell = document.createElement('div');
