@@ -609,10 +609,23 @@
     const sn = new URLSearchParams(location.search).get('sn');
     if (sn) document.getElementById('r_serial').value = sn.trim().toUpperCase();
     updateProgress();
+    if (sn) showIfRegistered(sn.trim().toUpperCase());
   });
 
   const $ = id => document.getElementById(id);
   const val = id => $(id).value.trim();
+
+  // After a QR scan: if the serial is already registered, show its details
+  async function showIfRegistered(serial) {
+    const btn = $('submitBtn'), status = $('r_status');
+    btn.disabled = true;
+    status.textContent = 'Checking serial number…';
+    $('chk_serial').value = serial;
+    await window.doCheck();
+    btn.disabled = false;
+    status.textContent = '';
+    if ($('chk_result_title').textContent === 'Registered') window.switchTab('chk');
+  }
 
   function updateProgress() {
     $('d1').classList.toggle('filled', !!val('r_serial'));
